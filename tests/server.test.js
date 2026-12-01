@@ -22,6 +22,8 @@ test("el servidor local entrega la app y sus archivos principales",async t=>{
   assert.match(html,/name="email"/);
   assert.match(html,/id="welcome-name"/);
   assert.match(html,/no es una cuenta segura/i);
+  assert.equal((html.match(/class="nav-icon"/g)||[]).length,4);
+  assert.doesNotMatch(html,/aria-hidden="true">↕/);
   const css=await fetch("http://127.0.0.1:4174/styles.css");
   assert.equal(css.status,200);
   assert.match(await css.text(),/data-theme="dark"/);
