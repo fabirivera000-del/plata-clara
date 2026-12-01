@@ -1,14 +1,7 @@
 export const INITIAL_STATE = {
-  income: 2850000, essentialsBudget: 1720000, savingsTarget: 300000,
-  emergencyFund: 900000, emergencyGoalMonths: 3,
-  expenses: [
-    { id:"rent", name:"Arriendo", category:"Vivienda", amount:950000, priority:"essential", date:"1 nov" },
-    { id:"utilities", name:"Servicios públicos", category:"Servicios", amount:186000, priority:"essential", date:"3 nov" },
-    { id:"groceries", name:"Mercado", category:"Alimentación", amount:420000, priority:"essential", date:"5 nov" },
-    { id:"transport", name:"Transporte", category:"Movilidad", amount:164000, priority:"essential", date:"8 nov" },
-    { id:"fast-food", name:"Comida rápida", category:"Gustos", amount:68000, priority:"flexible", date:"Hoy", health:"fast-food" },
-    { id:"coffee", name:"Cafés y antojos", category:"Gustos", amount:78000, priority:"flexible", date:"Este mes" }
-  ]
+  income: 0, essentialsBudget: 0, savingsTarget: 0,
+  emergencyFund: 0, emergencyGoalMonths: 3,
+  expenses: []
 };
 
 export function sanitizeState(raw) {
@@ -33,7 +26,7 @@ export function summarize(s) {
     essentialSpent, flexibleSpent, reservedEssentials:Math.max(s.essentialsBudget,essentialSpent),
     pendingEssentials:Math.max(0,s.essentialsBudget-essentialSpent),
     available:Math.max(0,s.income-Math.max(s.essentialsBudget,essentialSpent)-s.savingsTarget-flexibleSpent),
-    emergencyTarget, emergencyProgress:emergencyTarget?Math.min(100,Math.round(s.emergencyFund/emergencyTarget*100)):100
+    emergencyTarget, emergencyProgress:emergencyTarget?Math.min(100,Math.round(s.emergencyFund/emergencyTarget*100)):0
   };
 }
 export function evaluatePurchase(s,amount,alternativeAmount=8000) {

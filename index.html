@@ -11,10 +11,20 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icon.svg">
-  <link rel="stylesheet" href="./styles.css?v=12">
+  <link rel="stylesheet" href="./styles.css?v=14">
   <title>Plata Clara</title>
 </head>
 <body>
+  <div class="entry-splash" aria-hidden="true">
+    <span class="entry-aura"></span>
+    <div class="entry-brand">
+      <span class="entry-orbit"></span>
+      <span class="entry-logo-glass"><img src="./icon.svg" alt=""></span>
+      <span class="entry-wordmark">plata clara</span>
+      <span class="entry-tagline">FINANZAS CON CALMA</span>
+    </div>
+    <span class="entry-caption">Tu dinero, más claro.</span>
+  </div>
   <div class="app-shell">
     <header class="topbar">
       <a class="brand" href="#inicio" aria-label="Plata Clara, inicio"><span class="brand-mark" aria-hidden="true"><img src="./icon.svg" alt=""></span><span>plata clara<small>FINANZAS CON CALMA</small></span></a>
@@ -43,6 +53,8 @@
     <form method="dialog" class="sheet-inner">
       <button class="close-button" value="close" aria-label="Cerrar">×</button>
       <span class="eyebrow">PAUSA CONSCIENTE</span><h2>¿Te sirve esta compra hoy?</h2>
+      <label class="field-label">Valor de la compra<input id="purchase-amount" type="number" min="1" step="100" inputmode="numeric" placeholder="Escribe el valor"></label>
+      <label class="field-label">Categoría<select id="purchase-category"><option value="">Elige una categoría</option><option value="Comida rápida">Comida rápida</option><option value="Gustos">Compra o gusto</option><option value="Otro">Otro gasto opcional</option></select></label>
       <p id="purchase-context" class="sheet-copy"></p>
       <div class="choice-box"><strong>Una alternativa para considerar</strong><p id="purchase-alternative"></p></div>
       <section id="ai-answer" class="ai-answer" hidden aria-live="polite"><strong id="ai-answer-title">Idea de ChatGPT</strong><p id="ai-suggestion-text"></p></section>
@@ -66,8 +78,8 @@
     <form id="expense-form" class="sheet-inner">
       <button type="button" class="close-button" data-close="expense-dialog" aria-label="Cerrar">×</button>
       <span class="eyebrow">NUEVO MOVIMIENTO</span><h2>Registra un gasto</h2>
-      <label class="field-label">¿En qué gastaste?<input name="name" maxlength="60" required placeholder="Ej. Almuerzo"></label>
-      <label class="field-label">Valor en pesos<input name="amount" type="number" min="1" step="100" inputmode="numeric" required placeholder="25000"></label>
+      <label class="field-label">¿En qué gastaste?<input name="name" maxlength="60" required placeholder="Escribe el nombre del gasto"></label>
+      <label class="field-label">Valor en pesos<input name="amount" type="number" min="1" step="100" inputmode="numeric" required placeholder="Escribe el valor"></label>
       <label class="field-label">Prioridad<select name="priority"><option value="auto">Detectar según el nombre</option><option value="essential">Gasto esencial</option><option value="flexible">Gusto o compra opcional</option></select></label>
       <label class="check-row"><input name="fastFood" type="checkbox"><span>Es comida rápida o un antojo</span></label>
       <div id="expense-error" class="form-error" role="alert"></div>
@@ -85,6 +97,6 @@
       <button class="button secondary full" value="close">Entendido</button>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=12"></script>
+  <script type="module" src="./app.js?v=14"></script>
 </body>
 </html>

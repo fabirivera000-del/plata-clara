@@ -44,6 +44,7 @@ h2.section-title { margin:0; font-size:15px; letter-spacing:-.2px; } .muted { co
 .coach p,.goal-card p { margin:0; color:var(--muted); font-size:12px; line-height:1.5; } .coach .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
 .button { min-height:43px; display:inline-flex; justify-content:center; align-items:center; padding:0 14px; border:0; border-radius:13px; cursor:pointer; text-align:center; text-decoration:none; font-size:12px; font-weight:650; transition:transform .28s cubic-bezier(.2,.8,.2,1),filter .25s,box-shadow .28s; }
 .button:hover { filter:brightness(1.04); transform:translateY(-1px); } .button:active { transform:scale(.97); }
+.button:disabled { opacity:.48; cursor:not-allowed; filter:saturate(.65); transform:none; }
 .button.primary { color:#fff; background:#354b4b; } :root[data-theme="dark"] .button.primary { color:#15201f; background:#c9dedb; }
 .button.secondary { color:var(--ink); background:var(--accent-soft); border:1px solid var(--line); } .button.full { width:100%; }
 .goal-card { padding:18px; border-radius:20px; } .goal-card .meter { margin:13px 0 8px; height:8px; }
@@ -106,3 +107,26 @@ h2.section-title { margin:0; font-size:15px; letter-spacing:-.2px; } .muted { co
 @keyframes sheet-glide-in { from { opacity:0; transform:translateY(12px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
 @media(hover:hover) { .expense-row:hover { transform:translateY(-1px); border-color:color-mix(in srgb,var(--line) 70%,var(--accent)); } .nav-item:hover { transform:translateY(-1px); } }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation:none!important; transition:none!important; } }
+
+/* A brief liquid-glass welcome that introduces the existing app mark. */
+.entry-splash { position:fixed; z-index:1000; inset:0; display:grid; place-content:center; justify-items:center; gap:18px; overflow:hidden; color:var(--ink); background:linear-gradient(145deg,color-mix(in srgb,var(--bg) 88%,transparent),color-mix(in srgb,var(--bg) 94%,transparent)); -webkit-backdrop-filter:blur(28px) saturate(170%); backdrop-filter:blur(28px) saturate(170%); animation:entry-curtain .72s 1.08s cubic-bezier(.72,0,.22,1) both; }
+.entry-aura { position:absolute; width:min(72vw,390px); aspect-ratio:1; border-radius:50%; background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--mint) 50%,transparent),transparent 43%),radial-gradient(circle at 68% 64%,color-mix(in srgb,#8c99c4 36%,transparent),transparent 47%); filter:blur(36px); animation:entry-aura-flow 3.2s ease-in-out infinite alternate; }
+.entry-brand { position:relative; display:grid; justify-items:center; gap:7px; animation:entry-brand-arrive .95s cubic-bezier(.16,1,.3,1) both; }
+.entry-logo-glass { position:relative; z-index:1; width:104px; height:104px; display:grid; place-items:center; border:1px solid color-mix(in srgb,var(--line) 82%,transparent); border-radius:34px; background:linear-gradient(145deg,color-mix(in srgb,var(--glass-bright) 78%,transparent),color-mix(in srgb,var(--surface-strong) 70%,transparent)); box-shadow:0 22px 60px color-mix(in srgb,var(--ink) 14%,transparent),inset 0 1px 0 #ffffffbb; -webkit-backdrop-filter:blur(24px) saturate(190%); backdrop-filter:blur(24px) saturate(190%); animation:entry-logo-float 2.8s .85s ease-in-out infinite; }
+.entry-logo-glass::after { content:""; position:absolute; inset:-1px; border-radius:inherit; background:linear-gradient(118deg,transparent 28%,#ffffffa8 48%,transparent 66%); transform:translateX(-115%); animation:entry-logo-sheen 1.2s .45s cubic-bezier(.2,.7,.2,1) both; }
+.entry-logo-glass img { width:68px; height:68px; filter:drop-shadow(0 8px 16px #102b3340); }
+.entry-orbit { position:absolute; inset:-13px; border:1px solid color-mix(in srgb,var(--line) 50%,transparent); border-right-color:var(--mint); border-bottom-color:transparent; border-radius:50%; animation:entry-orbit-spin 5s linear infinite; }
+.entry-wordmark { margin-top:7px; font-size:25px; font-weight:700; letter-spacing:-1px; animation:entry-wordmark-arrive .65s .16s both; }
+.entry-tagline { color:var(--muted); font-size:9px; font-weight:700; letter-spacing:2.1px; animation:entry-wordmark-arrive .65s .25s both; }
+.entry-caption { position:relative; color:var(--muted); font-size:13px; letter-spacing:.1px; animation:entry-caption-arrive .7s .34s both; }
+.app-shell { animation:entry-content-arrive 1.05s .16s cubic-bezier(.16,1,.3,1) both; }
+@keyframes entry-curtain { to { opacity:0; visibility:hidden; -webkit-backdrop-filter:blur(0); backdrop-filter:blur(0); } }
+@keyframes entry-brand-arrive { from { opacity:0; transform:translateY(20px) scale(.82); filter:blur(14px); } 68% { opacity:1; transform:translateY(-2px) scale(1.035); filter:blur(0); } to { opacity:1; transform:translateY(0) scale(1); filter:blur(0); } }
+@keyframes entry-content-arrive { from { opacity:0; transform:translateY(18px) scale(.99); filter:blur(8px); } to { opacity:1; transform:translateY(0) scale(1); filter:blur(0); } }
+@keyframes entry-caption-arrive { from { opacity:0; transform:translateY(8px); letter-spacing:2px; } to { opacity:1; transform:translateY(0); letter-spacing:.1px; } }
+@keyframes entry-wordmark-arrive { from { opacity:0; transform:translateY(9px); } to { opacity:1; transform:translateY(0); } }
+@keyframes entry-logo-float { 0%,100% { transform:translateY(0) rotate(0); } 50% { transform:translateY(-5px) rotate(-1deg); } }
+@keyframes entry-logo-sheen { 0% { opacity:0; transform:translateX(-115%); } 24% { opacity:.78; } 100% { opacity:0; transform:translateX(115%); } }
+@keyframes entry-orbit-spin { to { transform:rotate(360deg); } }
+@keyframes entry-aura-flow { from { transform:translate3d(-12px,8px,0) scale(.92); opacity:.66; } to { transform:translate3d(14px,-9px,0) scale(1.08); opacity:1; } }
+@media(prefers-reduced-motion:reduce) { .entry-splash { display:none!important; } .app-shell { animation:none!important; } }

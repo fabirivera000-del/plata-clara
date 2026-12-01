@@ -33,6 +33,7 @@ test("sin clave funciona en modo de prueba sin llamar a OpenAI",async()=>{
   let called=false;
   const service=createSuggestionService({apiKey:"",fetchImpl:async()=>{called=true;}});
   const answer=await service(input);
-  assert.match(answer,/valor de ejemplo/i);
+  assert.match(answer,/opción casera sencilla/i);
+  assert.doesNotMatch(answer,/valor de ejemplo|\$\s?8\.000/i);
   assert.equal(called,false);
 });

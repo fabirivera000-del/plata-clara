@@ -38,9 +38,8 @@ export function createSuggestionService({apiKey,model="gpt-6-luna",fetchImpl=glo
     const data=validateSuggestionInput(raw);
     if(!apiKey){
       const money=value=>new Intl.NumberFormat("es-CO",{style:"currency",currency:"COP",maximumFractionDigits:0}).format(value);
-      const alternative=Math.min(data.amount,8000), difference=Math.max(0,data.amount-alternative);
       const impact=data.alreadyRecorded?"Ese gasto ya está incluido en tu presupuesto.":"Si haces esta compra, tu saldo libre bajaría de "+money(data.available)+" a "+money(Math.max(0,data.available-data.amount))+".";
-      const food=data.category==="Comida rápida"?"Para otra ocasión, compara con una arepa con huevo y fruta preparada en casa; "+money(alternative)+" es solo un valor de ejemplo, no un precio actual.":"Busca una alternativa que cueste cerca de "+money(alternative)+"; es un ejemplo para probar la app, no una cotización.";
+      const food=data.category==="Comida rápida"?"Para otra ocasión, compara con una opción casera sencilla que se ajuste a tus preferencias.":"Compara con una alternativa que cubra la misma necesidad por un menor costo.";
       const priority=data.available<data.amount?"Tu saldo libre no alcanza para esta compra; prioriza tus cuentas esenciales y el ahorro planeado.":"Revisa si este gasto sigue siendo conveniente después de separar tus prioridades.";
       return impact+" "+food+" "+priority;
     }

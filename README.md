@@ -1,6 +1,6 @@
 # Plata Clara
 
-Demo financiera para Colombia, disponible como sitio web adaptable e instalable en iPhone como app web progresiva (PWA).
+Demo financiera para Colombia, disponible como sitio web adaptable e instalable en iPhone como app web progresiva (PWA). La [demo pública](https://plata-clara-demo.onrender.com/) empieza sin presupuestos ni movimientos precargados: cada persona introduce sus propios datos.
 
 ## Probar en este equipo
 
@@ -10,7 +10,7 @@ Para ejecutar las pruebas automatizadas: `npm test`.
 
 ## Publicar para que cualquiera la pruebe
 
-El servidor ya está configurado para Render: escucha en `0.0.0.0`, usa el puerto que asigna el alojamiento y ofrece la ruta de salud `/healthz`. El archivo `render.yaml` describe el servicio web de demostración. Conecta el proyecto a un repositorio Git y crea el servicio desde ese Blueprint en Render; el enlace público se genera al completar la publicación.
+El servidor ya está publicado en Render: escucha en `0.0.0.0`, usa el puerto que asigna el alojamiento y ofrece la ruta de salud `/healthz`. El servicio lee el código desde el repositorio público. Los cambios requieren un despliegue manual desde Render.
 
 La demo funciona sin clave de IA: ofrece recomendaciones de ejemplo, indicadas como tales. Para activar respuestas reales de OpenAI, configura `OPENAI_API_KEY` como variable secreta del servicio. La API de OpenAI se factura por separado de ChatGPT; mantén un límite de gasto y supervisa el uso antes de habilitarla para visitantes.
 

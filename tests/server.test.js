@@ -27,7 +27,7 @@ test("el servidor local entrega la app y sus archivos principales",async t=>{
   for(let i=0;i<6;i++){
     const api=await fetch("http://127.0.0.1:4174/api/financial-suggestion",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(demoInput)});
     statuses.push(api.status);
-    if(i===0){const result=await api.json();assert.match(result.suggestion,/valor de ejemplo/i);assert.equal(result.mode,"demo");}
+    if(i===0){const result=await api.json();assert.match(result.suggestion,/opción casera sencilla/i);assert.equal(result.mode,"demo");}
     else await api.text();
   }
   assert.deepEqual(statuses,[200,200,200,200,200,429]);

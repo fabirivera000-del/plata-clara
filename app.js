@@ -6,23 +6,29 @@ const PROFILE_TYPES=[
   {id:"business",name:"Empresarial",initial:"E",description:"Tu actividad de negocio"}
 ];
 function emptyProfile(){return sanitizeState({income:0,essentialsBudget:0,savingsTarget:0,emergencyFund:0,emergencyGoalMonths:3,expenses:[]});}
+const SEEDED_EXPENSE_IDS=new Set(["rent","utilities","groceries","transport","fast-food","coffee"]);
+function cleanStoredProfile(raw){
+  const data=sanitizeState(raw);
+  const hasStarterBudget=data.income===2850000&&data.essentialsBudget===1720000&&data.savingsTarget===300000&&data.emergencyFund===900000;
+  return {...data,...(hasStarterBudget?{income:0,essentialsBudget:0,savingsTarget:0,emergencyFund:0}:{}),expenses:data.expenses.filter(x=>!SEEDED_EXPENSE_IDS.has(x.id))};
+}
 function loadProfiles(){
   try{
     const saved=JSON.parse(localStorage.getItem(PROFILE_KEY));
     if(saved&&saved.profiles&&typeof saved.profiles==="object"){
-      const profiles=Object.fromEntries(PROFILE_TYPES.map(p=>[p.id,saved.profiles[p.id]?sanitizeState(saved.profiles[p.id]):emptyProfile()]));
+      const profiles=Object.fromEntries(PROFILE_TYPES.map(p=>[p.id,saved.profiles[p.id]?cleanStoredProfile(saved.profiles[p.id]):emptyProfile()]));
       const activeId=PROFILE_TYPES.some(p=>p.id===saved.activeId)?saved.activeId:"personal";
       return {activeId,profiles};
     }
   }catch{}
   let personal;
-  try{const legacy=JSON.parse(localStorage.getItem(KEY));personal=legacy?sanitizeState(legacy):structuredClone(INITIAL_STATE);}catch{personal=structuredClone(INITIAL_STATE);}
+  try{const legacy=JSON.parse(localStorage.getItem(KEY));personal=legacy?cleanStoredProfile(legacy):structuredClone(INITIAL_STATE);}catch{personal=structuredClone(INITIAL_STATE);}
   return {activeId:"personal",profiles:{personal,academic:emptyProfile(),business:emptyProfile()}};
 }
 let profileStore=loadProfiles(), activeProfileId=profileStore.activeId, profileData=profileStore.profiles;
 let state=profileData[activeProfileId], view="home";
 let navigationToken=0;
-let aiContext={category:"Comida rápida",amount:28000,alreadyRecorded:false};
+let aiContext={category:"",amount:0,alreadyRecorded:false};
 const $=id=>document.getElementById(id);
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function save(){
@@ -62,11 +68,13 @@ function row(x){
 function home(){
   const s=summarize(state), pct=state.essentialsBudget?Math.min(100,Math.round(s.essentialSpent/state.essentialsBudget*100)):0;
   const emergencyPct=Math.min(100,Math.round(state.emergencyFund/Math.max(s.emergencyTarget,1)*100));
+  const essentialsMessage=state.essentialsBudget>0?(s.pendingEssentials?"Apartamos "+formatCOP(s.pendingEssentials)+" para lo que falta del mes.":"Tus gastos esenciales del mes están cubiertos."):"Añade tus ingresos y gastos esenciales en Ajustes para calcular tus prioridades.";
+  const emergencyGoal=s.emergencyTarget?"Meta: "+formatCOP(s.emergencyTarget):"Configura esenciales para calcular la meta";
   return '<h1 class="page-heading">Tu dinero, más claro.</h1><p class="page-intro">Protegemos primero lo importante. Tú decides el resto.</p><div class="dashboard"><div class="main-column">'+
     '<section class="hero" aria-label="Resumen de dinero disponible"><div class="hero-label">Disponible después de lo esencial y tu ahorro</div><div class="hero-amount">'+formatCOP(s.available)+'</div><div class="hero-sub">De '+formatCOP(state.income)+' de ingresos este mes</div><div class="hero-pills"><span class="hero-pill">Esenciales · '+formatCOP(state.essentialsBudget)+'</span><span class="hero-pill">Meta del mes · '+formatCOP(state.savingsTarget)+'</span></div></section>'+
-    '<section class="section glass"><div class="section-head"><h2 class="section-title">Gastos esenciales</h2><span class="muted">'+formatCOP(s.essentialSpent)+' de '+formatCOP(state.essentialsBudget)+'</span></div><div class="meter" role="progressbar" aria-label="Presupuesto esencial utilizado" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100"><span style="width:'+pct+'%"></span></div><p class="muted">'+(s.pendingEssentials?"Apartamos "+formatCOP(s.pendingEssentials)+" para lo que falta del mes.":"Tus gastos esenciales del mes están cubiertos.")+'</p><div class="section-head" style="margin:18px 0 10px"><h2 class="section-title">Movimientos recientes</h2><button class="inline-action" data-view="movements">Ver todos</button></div><div class="list">'+state.expenses.slice(0,4).map(row).join("")+'</div><button class="button secondary full" data-open="expense-dialog" style="margin-top:13px">+ Registrar gasto</button></section></div>'+
-    '<aside class="side-column"><section class="coach glass"><span class="eyebrow">UNA PAUSA AMABLE</span><h2>¿Un antojo? Hagamos cuentas.</h2><p>Mira cuánto cambia tu presupuesto y considera una alternativa más económica que también te siente bien.</p><div class="actions"><button class="button primary" id="open-purchase">Revisar compra de '+formatCOP(28000)+'</button><button class="button secondary" data-open="expense-dialog">Registrar gasto</button></div></section>'+
-    '<section class="goal-card glass"><span class="eyebrow">COLCHÓN DE TRANQUILIDAD</span><h2>Fondo para imprevistos</h2><p>Una reserva gradual puede ayudarte a enfrentar gastos inesperados.</p><div class="meter" role="progressbar" aria-label="Avance del fondo para imprevistos" aria-valuenow="'+emergencyPct+'" aria-valuemin="0" aria-valuemax="100"><span style="width:'+emergencyPct+'%"></span></div><div class="goal-line"><span>'+formatCOP(state.emergencyFund)+' ahorrados</span><span>Meta: '+formatCOP(s.emergencyTarget)+'</span></div><p class="safe-note">Saldo libre estimado: '+formatCOP(s.available)+'. Revisa primero tus cuentas y necesidades próximas.</p><button class="inline-action" data-open="plan-dialog">Cómo pensar en ahorro e inversión →</button></section></aside></div>';
+    '<section class="section glass"><div class="section-head"><h2 class="section-title">Gastos esenciales</h2><span class="muted">'+formatCOP(s.essentialSpent)+' de '+formatCOP(state.essentialsBudget)+'</span></div><div class="meter" role="progressbar" aria-label="Presupuesto esencial utilizado" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100"><span style="width:'+pct+'%"></span></div><p class="muted">'+essentialsMessage+'</p><div class="section-head" style="margin:18px 0 10px"><h2 class="section-title">Movimientos recientes</h2><button class="inline-action" data-view="movements">Ver todos</button></div><div class="list">'+(state.expenses.length?state.expenses.slice(0,4).map(row).join(""):'<p class="empty-state">Aún no hay gastos. Registra el primero cuando quieras.</p>')+'</div><button class="button secondary full" data-open="expense-dialog" style="margin-top:13px">+ Registrar gasto</button></section></div>'+
+    '<aside class="side-column"><section class="coach glass"><span class="eyebrow">UNA PAUSA AMABLE</span><h2>¿Una compra en mente?</h2><p>Escribe el valor y revisa cómo afectaría tu presupuesto antes de decidir.</p><div class="actions"><button class="button primary" id="open-purchase">Evaluar una compra</button><button class="button secondary" data-open="expense-dialog">Registrar gasto</button></div></section>'+
+    '<section class="goal-card glass"><span class="eyebrow">COLCHÓN DE TRANQUILIDAD</span><h2>Fondo para imprevistos</h2><p>Una reserva gradual puede ayudarte a enfrentar gastos inesperados.</p><div class="meter" role="progressbar" aria-label="Avance del fondo para imprevistos" aria-valuenow="'+emergencyPct+'" aria-valuemin="0" aria-valuemax="100"><span style="width:'+emergencyPct+'%"></span></div><div class="goal-line"><span>'+formatCOP(state.emergencyFund)+' ahorrados</span><span>'+emergencyGoal+'</span></div><p class="safe-note">Saldo libre estimado: '+formatCOP(s.available)+'. Revisa primero tus cuentas y necesidades próximas.</p><button class="inline-action" data-open="plan-dialog">Cómo pensar en ahorro e inversión →</button></section></aside></div>';
 }
 function movements(){
   const total=state.expenses.reduce((n,x)=>n+x.amount,0);
@@ -74,10 +82,11 @@ function movements(){
 }
 function goals(){
   const s=summarize(state);
-  return '<h1 class="page-heading">Metas</h1><p class="page-intro">Avanza a tu ritmo, sin comprometer gastos esenciales.</p><section class="page-panel glass"><span class="eyebrow">FONDO PARA IMPREVISTOS</span><h2 class="section-title" style="margin:8px 0">Tu tranquilidad toma tiempo</h2><p class="muted">Como referencia, puedes planear una reserva para varios meses de gastos esenciales. Ajusta la meta a tu realidad.</p><div class="meter" role="progressbar" aria-label="Avance del fondo" aria-valuenow="'+s.emergencyProgress+'" aria-valuemin="0" aria-valuemax="100" style="margin-top:16px"><span style="width:'+s.emergencyProgress+'%"></span></div><div class="goal-line"><span>'+formatCOP(state.emergencyFund)+' ahorrados</span><span>'+s.emergencyProgress+'% · '+formatCOP(s.emergencyTarget)+'</span></div><p class="safe-note">Ahorro mensual planeado: '+formatCOP(state.savingsTarget)+'. La app no mueve dinero.</p></section><section class="page-panel glass"><span class="eyebrow">SI TE QUEDA DINERO LIBRE</span><h2 class="section-title" style="margin:8px 0">Primero, tus prioridades</h2><p class="muted">Confirma que no necesitas ese dinero para cuentas o gastos próximos. Luego compara alternativas según plazo, liquidez, costos y riesgo.</p><button class="inline-action" data-open="plan-dialog">Ver criterios para comparar opciones →</button></section>';
+  const targetLabel=s.emergencyTarget?s.emergencyProgress+'% · '+formatCOP(s.emergencyTarget):'Configura gastos esenciales para definir tu meta';
+  return '<h1 class="page-heading">Metas</h1><p class="page-intro">Avanza a tu ritmo, sin comprometer gastos esenciales.</p><section class="page-panel glass"><span class="eyebrow">FONDO PARA IMPREVISTOS</span><h2 class="section-title" style="margin:8px 0">Tu tranquilidad toma tiempo</h2><p class="muted">Como referencia, puedes planear una reserva para varios meses de gastos esenciales. Ajusta la meta a tu realidad.</p><div class="meter" role="progressbar" aria-label="Avance del fondo" aria-valuenow="'+s.emergencyProgress+'" aria-valuemin="0" aria-valuemax="100" style="margin-top:16px"><span style="width:'+s.emergencyProgress+'%"></span></div><div class="goal-line"><span>'+formatCOP(state.emergencyFund)+' ahorrados</span><span>'+targetLabel+'</span></div><p class="safe-note">Ahorro mensual planeado: '+formatCOP(state.savingsTarget)+'. La app no mueve dinero.</p></section><section class="page-panel glass"><span class="eyebrow">SI TE QUEDA DINERO LIBRE</span><h2 class="section-title" style="margin:8px 0">Primero, tus prioridades</h2><p class="muted">Confirma que no necesitas ese dinero para cuentas o gastos próximos. Luego compara alternativas según plazo, liquidez, costos y riesgo.</p><button class="inline-action" data-open="plan-dialog">Ver criterios para comparar opciones →</button></section>';
 }
 function settings(){
-  return '<h1 class="page-heading">Ajustes</h1><p class="page-intro">Adapta el plan a tu situación.</p><section class="page-panel glass"><h2 class="section-title">Presupuesto mensual</h2><form id="settings-form"><label class="settings-row"><span>Ingreso mensual estimado</span><input name="income" type="number" min="0" step="50000" value="'+state.income+'" aria-label="Ingreso mensual estimado"></label><label class="settings-row"><span>Gastos esenciales planeados</span><input name="essential" type="number" min="0" step="50000" value="'+state.essentialsBudget+'" aria-label="Gastos esenciales planeados"></label><label class="settings-row"><span>Ahorro mensual planeado</span><input name="savings" type="number" min="0" step="10000" value="'+state.savingsTarget+'" aria-label="Ahorro mensual planeado"></label><button class="button primary full" type="submit">Guardar presupuesto</button><div id="settings-feedback" class="feedback" aria-live="polite"></div></form></section><section class="page-panel glass"><h2 class="section-title">Datos y conexiones</h2><p class="muted" style="margin-top:8px;line-height:1.5">La información se guarda localmente en este navegador. No pide claves ni se conecta a cuentas financieras.</p><button class="button secondary full" id="reset-demo" style="margin-top:13px">Restablecer datos de ejemplo</button></section>';
+  return '<h1 class="page-heading">Ajustes</h1><p class="page-intro">Adapta el plan a tu situación.</p><section class="page-panel glass"><h2 class="section-title">Presupuesto mensual</h2><form id="settings-form"><label class="settings-row"><span>Ingreso mensual estimado</span><input name="income" type="number" min="0" step="50000" value="'+(state.income||'')+'" placeholder="Escribe tu ingreso" aria-label="Ingreso mensual estimado"></label><label class="settings-row"><span>Gastos esenciales planeados</span><input name="essential" type="number" min="0" step="50000" value="'+(state.essentialsBudget||'')+'" placeholder="Escribe tus gastos esenciales" aria-label="Gastos esenciales planeados"></label><label class="settings-row"><span>Ahorro mensual planeado</span><input name="savings" type="number" min="0" step="10000" value="'+(state.savingsTarget||'')+'" placeholder="Escribe tu ahorro planeado" aria-label="Ahorro mensual planeado"></label><button class="button primary full" type="submit">Guardar presupuesto</button><div id="settings-feedback" class="feedback" aria-live="polite"></div></form></section><section class="page-panel glass"><h2 class="section-title">Datos y conexiones</h2><p class="muted" style="margin-top:8px;line-height:1.5">La información se guarda localmente en este navegador. No pide claves ni se conecta a cuentas financieras.</p><button class="button secondary full" id="reset-demo" style="margin-top:13px">Borrar mis datos de este perfil</button></section>';
 }
 function open(id){const d=$(id);if(!d.open)d.showModal();}
 async function navigate(nextView){
@@ -119,16 +128,24 @@ function render(){
   const purchase=$("open-purchase");if(purchase)purchase.addEventListener("click",showPurchase);
   const form=$("settings-form");
   if(form)form.addEventListener("submit",e=>{e.preventDefault();const d=new FormData(form);state=sanitizeState({...state,income:Number(d.get("income")),essentialsBudget:Number(d.get("essential")),savingsTarget:Number(d.get("savings"))});save();render();$("settings-feedback").textContent="Presupuesto actualizado.";});
-  const reset=$("reset-demo");if(reset)reset.addEventListener("click",()=>{state=structuredClone(INITIAL_STATE);save();render();});
+  const reset=$("reset-demo");if(reset)reset.addEventListener("click",()=>{if(!confirm("Se borrarán el presupuesto y los movimientos guardados solo en este perfil. ¿Quieres continuar?"))return;state=emptyProfile();save();render();});
+}
+function updatePurchasePreview(alreadyRecorded=false){
+  const amount=Number($("purchase-amount").value),category=$("purchase-category").value,valid=Number.isFinite(amount)&&amount>0;
+  $("choose-alternative").disabled=!valid;$("confirm-purchase").disabled=!valid;$("ask-chatgpt").disabled=!(valid&&category);
+  aiContext={category:category||"Gustos",amount:valid?Math.round(amount):0,alreadyRecorded};
+  if(!valid){$("purchase-context").textContent="Escribe el valor de la compra para calcular su impacto.";$("purchase-alternative").textContent="Después podrás comparar una alternativa que se ajuste mejor a tus prioridades.";return;}
+  const impact=evaluatePurchase(state,amount,0);
+  $("purchase-context").textContent=impact.canAfford?"Si haces esta compra por "+formatCOP(amount)+", tu saldo libre pasaría a "+formatCOP(impact.remaining)+". Los gastos esenciales siguen reservados.":"Esta compra supera tu saldo libre por "+formatCOP(impact.exceedsBy)+". Revisa tus próximos pagos antes de decidir.";
+  $("purchase-alternative").textContent="Compara con una opción que cubra la misma necesidad por menos. El ahorro dependerá del precio que encuentres.";
 }
 function showPurchase(){
-  const x=evaluatePurchase(state,28000,8000);
-  aiContext={category:"Comida rápida",amount:28000,alreadyRecorded:false};
-  $("purchase-context").textContent=x.canAfford?"Si gastas "+formatCOP(x.impact)+", tu saldo libre pasaría a "+formatCOP(x.remaining)+". Los gastos esenciales siguen reservados.":"Esta compra supera tu saldo libre por "+formatCOP(x.exceedsBy)+". Revisa tus próximos pagos antes de decidir.";
-  $("purchase-alternative").textContent="Una arepa con huevo y fruta preparada en casa puede ser una alternativa sencilla y más económica; costo de ejemplo: "+formatCOP(x.alternative)+". El precio real depende del lugar y de lo que elijas.";
+  $("purchase-amount").value="";$("purchase-category").value="";$("purchase-amount").disabled=false;$("purchase-category").disabled=false;
   $("purchase-feedback").textContent="";$("ai-answer").hidden=true;$("ai-suggestion-text").textContent="";
-  $("confirm-purchase").dataset.recorded="false";$("confirm-purchase").textContent="Registrar compra";open("purchase-dialog");
+  $("confirm-purchase").dataset.recorded="false";$("confirm-purchase").textContent="Registrar compra";updatePurchasePreview();open("purchase-dialog");
 }
+$("purchase-amount").addEventListener("input",()=>updatePurchasePreview());
+$("purchase-category").addEventListener("change",()=>updatePurchasePreview());
 document.querySelectorAll("[data-nav]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.nav)));
 $("profile-switcher").addEventListener("click",()=>open("profile-dialog"));
 $("profile-dialog").querySelector("[data-close]").addEventListener("click",()=>$("profile-dialog").close());
@@ -140,10 +157,11 @@ $("expense-form").addEventListener("submit",e=>{
     save();$("expense-dialog").close();e.currentTarget.reset();$("expense-error").textContent="";view="home";render();
     const x=state.expenses[0];
     if(x.health==="fast-food"&&x.priority==="flexible"){
-      const quote=evaluatePurchase(state,x.amount,Math.min(8000,x.amount));
       aiContext={category:"Comida rápida",amount:x.amount,alreadyRecorded:true};
+      $("purchase-category").value="Comida rápida";$("purchase-amount").value=String(x.amount);$("purchase-category").disabled=true;$("purchase-amount").disabled=true;
+      $("choose-alternative").disabled=false;$("confirm-purchase").disabled=false;$("ask-chatgpt").disabled=false;
       $("purchase-context").textContent="Registraste "+formatCOP(x.amount)+" en "+esc(x.name)+". Tu saldo libre estimado queda en "+formatCOP(summarize(state).available)+".";
-      $("purchase-alternative").textContent="Para otra ocasión, podrías comparar con una arepa con huevo y fruta preparada en casa. Precio de ejemplo: "+formatCOP(quote.alternative)+"; diferencia estimada: "+formatCOP(quote.potentialSavings)+".";
+      $("purchase-alternative").textContent="Para otra ocasión, podrías comparar con una opción más económica que cubra la misma necesidad.";
       $("purchase-feedback").textContent="";$("ai-answer").hidden=true;$("ai-suggestion-text").textContent="";
       $("confirm-purchase").dataset.recorded="true";$("confirm-purchase").textContent="Entendido";open("purchase-dialog");
     }
@@ -151,6 +169,7 @@ $("expense-form").addEventListener("submit",e=>{
 });
 $("choose-alternative").addEventListener("click",()=>{$("purchase-feedback").textContent="Idea anotada. No se registra ni se mueve dinero.";});
 $("ask-chatgpt").addEventListener("click",()=>{
+  if(!aiContext.amount||!aiContext.category)return;
   $("purchase-dialog").close();$("ai-error").textContent="";open("ai-consent-dialog");
 });
 function cancelAI(){ $("ai-consent-dialog").close();open("purchase-dialog"); }
@@ -179,7 +198,9 @@ $("confirm-ai").addEventListener("click",async()=>{
 });
 $("confirm-purchase").addEventListener("click",()=>{
   if($("confirm-purchase").dataset.recorded==="true"){$("purchase-dialog").close();return;}
-  state=addExpense(state,{name:"Antojo",amount:28000,priority:"flexible"});save();$("purchase-dialog").close();render();
+  if(!aiContext.amount)return;
+  const name=aiContext.category==="Comida rápida"?"Comida rápida":aiContext.category==="Gustos"?"Gusto":"Compra opcional";
+  state=addExpense(state,{name,amount:aiContext.amount,priority:"flexible"});save();$("purchase-dialog").close();render();
 });
 $("expense-dialog").querySelector("[data-close]").addEventListener("click",()=>$("expense-dialog").close());
 let savedTheme="";try{savedTheme=localStorage.getItem(THEME)||"";}catch{}
