@@ -2,24 +2,26 @@ export class SuggestionError extends Error {
   constructor(status,message){super(message);this.status=status;}
 }
 
+const MAX_MONEY=10_000_000_000_000;
+
 const categories=new Set(["Comida rápida","Gustos","Alimentación","Servicios","Vivienda","Movilidad","Otro"]);
 
 export function validateSuggestionInput(raw){
   if(!raw||typeof raw!=="object")throw new SuggestionError(400,"La consulta no tiene el formato esperado.");
-  const money=(name,max)=>{
+  const money=(name,max=MAX_MONEY)=>{
     const n=Number(raw[name]);
-    if(!Number.isFinite(n)||n<0||n>max)throw new SuggestionError(400,"Revisa los valores del presupuesto.");
-    return Math.round(n);
+    if(!Number.isSafeInteger(n)||n<0||n>max)throw new SuggestionError(400,"Revisa los valores enteros del presupuesto (máximo $10.000.000.000.000).");
+    return n;
   };
-  const amount=money("amount",100000000);
+  const amount=money("amount");
   if(amount===0)throw new SuggestionError(400,"El valor de la compra debe ser mayor que cero.");
   if(!categories.has(raw.category))throw new SuggestionError(400,"Elige una categoría válida.");
   return {
     category:raw.category,
     amount,
-    available:money("available",1000000000),
-    essentialsBudget:money("essentialsBudget",1000000000),
-    savingsTarget:money("savingsTarget",1000000000),
+    available:money("available"),
+    essentialsBudget:money("essentialsBudget"),
+    savingsTarget:money("savingsTarget"),
     alreadyRecorded:raw.alreadyRecorded===true
   };
 }

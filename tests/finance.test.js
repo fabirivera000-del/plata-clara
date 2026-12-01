@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {INITIAL_STATE,addExpense,classifyExpense,evaluatePurchase,formatCOP,sanitizeState,summarize} from "../finance.js";
+import {INITIAL_STATE,MAX_MONEY,addExpense,classifyExpense,evaluatePurchase,formatCOP,sanitizeState,summarize} from "../finance.js";
 
 const budgetState={income:2000,essentialsBudget:900,savingsTarget:200,emergencyFund:0,emergencyGoalMonths:3,expenses:[
   {id:"a",name:"Renta",category:"Vivienda",amount:500,priority:"essential",date:"Hoy"},
@@ -45,6 +45,12 @@ test("reconoce comida rápida y activa una pausa amable",()=>{
 test("sanea datos corruptos",()=>{
   const s=sanitizeState({income:-1,essentialsBudget:"infinito",expenses:[{name:"x",amount:-5}]});
   assert.equal(s.income,0); assert.equal(s.essentialsBudget,0); assert.equal(s.expenses.length,0);
+});
+test("ajustes aceptan cualquier entero entre cero y diez billones",()=>{
+  const s=sanitizeState({income:1,essentialsBudget:MAX_MONEY,savingsTarget:9999999999999});
+  assert.equal(s.income,1); assert.equal(s.essentialsBudget,MAX_MONEY); assert.equal(s.savingsTarget,9999999999999);
+  assert.equal(sanitizeState({income:1.5}).income,0);
+  assert.equal(sanitizeState({income:MAX_MONEY+1}).income,0);
 });
 test("formatea moneda colombiana",()=>{
   assert.equal(formatCOP(28000).includes("$"),true); assert.equal(formatCOP(28000).includes("28"),true);

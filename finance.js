@@ -1,3 +1,5 @@
+export const MAX_MONEY = 10_000_000_000_000;
+
 export const INITIAL_STATE = {
   income: 0, essentialsBudget: 0, savingsTarget: 0,
   emergencyFund: 0, emergencyGoalMonths: 3,
@@ -6,10 +8,10 @@ export const INITIAL_STATE = {
 
 export function sanitizeState(raw) {
   if (!raw || typeof raw !== "object") return structuredClone(INITIAL_STATE);
-  const money = (v, fallback) => Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v)) : fallback;
-  const expenses = Array.isArray(raw.expenses) ? raw.expenses.filter(x => x && typeof x.name === "string" && Number.isFinite(Number(x.amount)) && Number(x.amount) > 0).map(x => ({
+  const money = (v, fallback) => Number.isSafeInteger(Number(v)) && Number(v) >= 0 && Number(v) <= MAX_MONEY ? Number(v) : fallback;
+  const expenses = Array.isArray(raw.expenses) ? raw.expenses.filter(x => x && typeof x.name === "string" && Number.isSafeInteger(Number(x.amount)) && Number(x.amount) > 0 && Number(x.amount) <= MAX_MONEY).map(x => ({
     id:String(x.id || crypto.randomUUID()), name:x.name.slice(0,60), category:String(x.category || "Gustos").slice(0,40),
-    amount:Math.round(Number(x.amount)), priority:x.priority === "essential" ? "essential" : "flexible",
+    amount:Number(x.amount), priority:x.priority === "essential" ? "essential" : "flexible",
     date:String(x.date || "Hoy").slice(0,20), health:x.health === "fast-food" ? "fast-food" : null
   })) : structuredClone(INITIAL_STATE.expenses);
   return {
@@ -47,8 +49,8 @@ export function classifyExpense(name,fastFoodMarked=false) {
   return match?{category:match[1],priority:"essential",health:null}:{category:"Gustos",priority:"flexible",health:null};
 }
 export function addExpense(s,e) {
-  const amount=Math.round(Number(e.amount));
-  if(!Number.isFinite(amount)||amount<=0) throw new Error("El valor debe ser mayor que cero.");
+  const amount=Number(e.amount);
+  if(!Number.isSafeInteger(amount)||amount<=0||amount>MAX_MONEY) throw new Error("El valor debe ser un entero mayor que cero y máximo de 10.000.000.000.000.");
   if(!String(e.name||"").trim()) throw new Error("Escribe el nombre del gasto.");
   const suggestion=classifyExpense(e.name,e.health==="fast-food");
   const priority=e.priority==="auto"||!e.priority?suggestion.priority:e.priority==="essential"?"essential":"flexible";
