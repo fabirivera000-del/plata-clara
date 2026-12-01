@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#edf1f1">
+  <meta name="description" content="Organiza tu dinero con calma y prioridades claras.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Plata Clara">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css?v=12">
+  <title>Plata Clara</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#inicio" aria-label="Plata Clara, inicio"><span class="brand-mark" aria-hidden="true"><img src="./icon.svg" alt=""></span><span>plata clara<small>FINANZAS CON CALMA</small></span></a>
+      <div class="top-actions"><span class="month-label">Noviembre · Colombia</span><button class="profile-switcher" id="profile-switcher" aria-label="Perfil Personal. Cambiar perfil" aria-haspopup="dialog"><span class="profile-avatar compact" id="profile-initial">P</span><span id="profile-label">Personal</span><span class="profile-chevron" aria-hidden="true">⌄</span></button><button class="icon-button" id="theme-toggle" aria-label="Activar modo oscuro"><span id="theme-icon" aria-hidden="true">☾</span></button></div>
+    </header>
+    <main id="main-content" tabindex="-1"></main>
+    <nav class="bottom-nav" data-index="0" aria-label="Navegación principal">
+      <span class="nav-indicator" aria-hidden="true"></span>
+      <button data-nav="home" class="nav-item active" aria-current="page"><span aria-hidden="true">⌂</span><span>Inicio</span></button>
+      <button data-nav="movements" class="nav-item"><span aria-hidden="true">↕</span><span>Movimientos</span></button>
+      <button data-nav="goals" class="nav-item"><span aria-hidden="true">◎</span><span>Metas</span></button>
+      <button data-nav="settings" class="nav-item"><span aria-hidden="true">☷</span><span>Ajustes</span></button>
+    </nav>
+  </div>
+  <dialog id="profile-dialog" class="sheet profile-sheet">
+    <section class="sheet-inner">
+      <button type="button" class="close-button" data-close aria-label="Cerrar">×</button>
+      <span class="eyebrow">TUS ESPACIOS</span>
+      <h2>Elige un perfil</h2>
+      <p class="sheet-copy">Cada perfil tiene su propio presupuesto, metas y movimientos.</p>
+      <div id="profile-options" class="profile-options"></div>
+      <p class="health-note">Tus datos se guardan por separado en este dispositivo.</p>
+    </section>
+  </dialog>
+  <dialog id="purchase-dialog" class="sheet">
+    <form method="dialog" class="sheet-inner">
+      <button class="close-button" value="close" aria-label="Cerrar">×</button>
+      <span class="eyebrow">PAUSA CONSCIENTE</span><h2>¿Te sirve esta compra hoy?</h2>
+      <p id="purchase-context" class="sheet-copy"></p>
+      <div class="choice-box"><strong>Una alternativa para considerar</strong><p id="purchase-alternative"></p></div>
+      <section id="ai-answer" class="ai-answer" hidden aria-live="polite"><strong id="ai-answer-title">Idea de ChatGPT</strong><p id="ai-suggestion-text"></p></section>
+      <p class="health-note">Tú eliges. La app muestra el impacto para que decidas con información.</p>
+      <div id="purchase-feedback" class="feedback" aria-live="polite"></div>
+      <div class="sheet-actions"><button type="button" class="button secondary" id="choose-alternative">Ver alternativa</button><button type="button" class="button primary" id="confirm-purchase">Registrar compra</button></div>
+      <button type="button" class="button ai-button full" id="ask-chatgpt">Preguntar a ChatGPT</button>
+    </form>
+  </dialog>
+  <dialog id="ai-consent-dialog" class="sheet">
+    <section class="sheet-inner">
+      <button type="button" class="close-button" id="cancel-ai" aria-label="Cancelar">×</button>
+      <span class="eyebrow">CONSULTA A OPENAI</span><h2>¿Enviar estos datos a ChatGPT?</h2>
+      <p class="sheet-copy">Se enviarán la categoría y el valor de esta compra, tu saldo disponible, el presupuesto esencial, el ahorro mensual planeado y si la compra ya quedó registrada. No se enviarán tu nombre, la descripción del gasto, tus movimientos completos ni información bancaria.</p>
+      <p class="health-note">Plata Clara no guarda la respuesta en el servidor. OpenAI procesa la consulta bajo las políticas de la API. El uso de API puede generar cobros separados de tu suscripción a ChatGPT.</p>
+      <div id="ai-error" class="form-error" role="alert"></div>
+      <div class="sheet-actions"><button type="button" class="button secondary" id="cancel-ai-action">Cancelar</button><button type="button" class="button primary" id="confirm-ai">Enviar y consultar</button></div>
+    </section>
+  </dialog>
+  <dialog id="expense-dialog" class="sheet">
+    <form id="expense-form" class="sheet-inner">
+      <button type="button" class="close-button" data-close="expense-dialog" aria-label="Cerrar">×</button>
+      <span class="eyebrow">NUEVO MOVIMIENTO</span><h2>Registra un gasto</h2>
+      <label class="field-label">¿En qué gastaste?<input name="name" maxlength="60" required placeholder="Ej. Almuerzo"></label>
+      <label class="field-label">Valor en pesos<input name="amount" type="number" min="1" step="100" inputmode="numeric" required placeholder="25000"></label>
+      <label class="field-label">Prioridad<select name="priority"><option value="auto">Detectar según el nombre</option><option value="essential">Gasto esencial</option><option value="flexible">Gusto o compra opcional</option></select></label>
+      <label class="check-row"><input name="fastFood" type="checkbox"><span>Es comida rápida o un antojo</span></label>
+      <div id="expense-error" class="form-error" role="alert"></div>
+      <button class="button primary full" type="submit">Guardar gasto</button>
+    </form>
+  </dialog>
+  <dialog id="plan-dialog" class="sheet">
+    <form method="dialog" class="sheet-inner">
+      <button class="close-button" value="close" aria-label="Cerrar">×</button>
+      <span class="eyebrow">PRÓXIMO PASO</span><h2>Cuida primero tu tranquilidad</h2>
+      <p class="sheet-copy">Antes de invertir, procura construir un fondo para imprevistos y mantener aparte el dinero que necesitarás pronto.</p>
+      <div class="choice-box"><strong>Cuando estés lista para comparar</strong><p>Revisa quién administra el producto, su liquidez, costos y riesgos. Confirma que la entidad esté autorizada por la Superintendencia Financiera de Colombia.</p></div>
+      <a class="text-link" href="https://www.superfinanciera.gov.co/" target="_blank" rel="noreferrer">Consultar la Superintendencia Financiera ↗</a>
+      <p class="health-note">Esta app no mueve dinero ni recomienda un producto de inversión específico.</p>
+      <button class="button secondary full" value="close">Entendido</button>
+    </form>
+  </dialog>
+  <script type="module" src="./app.js?v=12"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: plata-clara-demo
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: MAX_OPENAI_REQUESTS_PER_DAY
+        value: "100"
