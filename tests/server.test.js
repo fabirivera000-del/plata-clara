@@ -26,13 +26,21 @@ test("el servidor local entrega la app y sus archivos principales",async t=>{
   assert.doesNotMatch(html,/aria-hidden="true">↕/);
   const css=await fetch("http://127.0.0.1:4174/styles.css");
   assert.equal(css.status,200);
-  assert.match(await css.text(),/data-theme="dark"/);
+  const styles=await css.text();
+  assert.match(styles,/data-theme="dark"/);
+  assert.match(styles,/\.bottom-nav\s*\{[^}]*position:fixed/s);
+  assert.match(styles,/@keyframes entry-shell-arrive\s*\{ from \{ opacity:0; \} to \{ opacity:1; \} \}/);
   const js=await fetch("http://127.0.0.1:4174/app.js");
   assert.equal(js.status,200);
   const script=await js.text();
   assert.match(script,/purchase-dialog/);
   assert.match(script,/welcome-name/);
   assert.match(script,/plata-clara-local-user-v1/);
+  assert.match(script,/emergencyFund/);
+  const cachedApp=await fetch("http://127.0.0.1:4174/app.js?v=20");
+  assert.equal(cachedApp.headers.get("cache-control"),"public, max-age=31536000, immutable");
+  const freshHtml=await fetch("http://127.0.0.1:4174/");
+  assert.equal(freshHtml.headers.get("cache-control"),"no-cache");
   const statuses=[];
   const demoInput={category:"Comida rápida",amount:28000,available:684000,essentialsBudget:1720000,savingsTarget:300000,alreadyRecorded:false};
   for(let i=0;i<6;i++){

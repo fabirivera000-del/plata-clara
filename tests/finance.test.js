@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {INITIAL_STATE,MAX_MONEY,addExpense,classifyExpense,evaluatePurchase,formatCOP,sanitizeState,summarize} from "../finance.js";
+import {INITIAL_STATE,MAX_MONEY,addExpense,classifyExpense,currentBudgetPeriod,evaluatePurchase,formatCOP,sanitizeState,summarize} from "../finance.js";
 
 const budgetState={income:2000,essentialsBudget:900,savingsTarget:200,emergencyFund:0,emergencyGoalMonths:3,expenses:[
   {id:"a",name:"Renta",category:"Vivienda",amount:500,priority:"essential",date:"Hoy"},
@@ -19,6 +19,11 @@ test("protege los gastos esenciales y calcula disponible",()=>{
   const x=summarize(structuredClone(budgetState));
   assert.equal(x.essentialSpent,900); assert.equal(x.flexibleSpent,100); assert.equal(x.available,800);
 });
+test("el saldo mensual omite movimientos de meses anteriores",()=>{
+  const oldPeriod=currentBudgetPeriod(new Date(Date.now()-45*24*60*60*1000));
+  const s={...budgetState,expenses:[...budgetState.expenses,{id:"old",name:"Gasto anterior",amount:700,priority:"flexible",period:oldPeriod}]};
+  assert.equal(summarize(s).available,800);
+});
 test("estima saldo restante y ahorro de alternativa",()=>{
   const x=evaluatePurchase(budgetState,30,10);
   assert.equal(x.canAfford,true); assert.equal(x.remaining,770); assert.equal(x.potentialSavings,20);
@@ -35,8 +40,19 @@ test("rechaza gastos inválidos",()=>{
   assert.throws(()=>addExpense(INITIAL_STATE,{name:"",amount:1000}),/nombre/);
   assert.throws(()=>addExpense(INITIAL_STATE,{name:"Café",amount:0}),/mayor que cero/);
 });
+test("acepta gastos en pesos enteros sin saltos de cien",()=>{
+  const s=addExpense(INITIAL_STATE,{name:"Café",amount:5001});
+  assert.equal(s.expenses[0].amount,5001);
+  assert.throws(()=>addExpense(INITIAL_STATE,{name:"Café",amount:5001.5}),/entero/);
+  assert.throws(()=>addExpense(INITIAL_STATE,{name:"Café",amount:MAX_MONEY+1}),/máximo/);
+});
 test("clasifica servicios automáticamente como esenciales",()=>{
   assert.deepEqual(classifyExpense("Factura de energía"),{category:"Servicios",priority:"essential",health:null});
+});
+test("clasifica por palabras completas y no confunde comida con servicios",()=>{
+  assert.equal(classifyExpense("Aguacate").priority,"flexible");
+  assert.equal(classifyExpense("Gaseosa").priority,"flexible");
+  assert.equal(classifyExpense("Gas domiciliario").category,"Servicios");
 });
 test("reconoce comida rápida y activa una pausa amable",()=>{
   assert.equal(classifyExpense("Hamburguesa").health,"fast-food");

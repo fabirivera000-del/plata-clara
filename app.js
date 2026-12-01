@@ -1,4 +1,4 @@
-import {INITIAL_STATE,MAX_MONEY,addExpense,evaluatePurchase,formatCOP,sanitizeState,summarize} from "./finance.js";
+import {INITIAL_STATE,MAX_MONEY,addExpense,currentBudgetPeriod,evaluatePurchase,formatCOP,sanitizeState,summarize} from "./finance.js?v=20";
 const KEY="plata-clara-data-v1", PROFILE_KEY="plata-clara-profiles-v1", THEME="plata-clara-theme-v1";
 const USER_KEY="plata-clara-local-user-v1";
 const PROFILE_TYPES=[
@@ -24,6 +24,7 @@ function loadProfiles(){
     if(saved&&saved.profiles&&typeof saved.profiles==="object"){
       const profiles=Object.fromEntries(PROFILE_TYPES.map(p=>[p.id,saved.profiles[p.id]?cleanStoredProfile(saved.profiles[p.id]):emptyProfile()]));
       const activeId=PROFILE_TYPES.some(p=>p.id===saved.activeId)?saved.activeId:"personal";
+      try{localStorage.setItem(activeDataKey,JSON.stringify({activeId,profiles}));}catch{}
       return {activeId,profiles};
     }
   }catch{}
@@ -72,7 +73,8 @@ function enterApp(user){
   const safeName=String(user.name||"").trim().slice(0,60), safeEmail=String(user.email||"").trim().slice(0,120);
   if(!safeName||!safeEmail)return;
   const previousUser=readLocalUser(), nextUser={name:safeName,email:safeEmail}, nextDataKey=dataKeyForUser(nextUser);
-  if(!previousUser&&!localStorage.getItem("plata-clara-user-data-migrated")){
+  let migrationComplete=true;try{migrationComplete=localStorage.getItem("plata-clara-user-data-migrated")==="true";}catch{}
+  if(!previousUser&&!migrationComplete){
     activeDataKey=nextDataKey;
     try{localStorage.setItem(activeDataKey,JSON.stringify({activeId:activeProfileId,profiles:profileData}));localStorage.setItem("plata-clara-user-data-migrated","true");}catch{}
   }else if(activeDataKey!==nextDataKey){
@@ -102,8 +104,8 @@ function home(){
     '<section class="goal-card glass"><span class="eyebrow">COLCHÓN DE TRANQUILIDAD</span><h2>Fondo para imprevistos</h2><p>Una reserva gradual puede ayudarte a enfrentar gastos inesperados.</p><div class="meter" role="progressbar" aria-label="Avance del fondo para imprevistos" aria-valuenow="'+emergencyPct+'" aria-valuemin="0" aria-valuemax="100"><span style="width:'+emergencyPct+'%"></span></div><div class="goal-line"><span>'+formatCOP(state.emergencyFund)+' ahorrados</span><span>'+emergencyGoal+'</span></div><p class="safe-note">Saldo libre estimado: '+formatCOP(s.available)+'. Revisa primero tus cuentas y necesidades próximas.</p><button class="inline-action" data-open="plan-dialog">Cómo pensar en ahorro e inversión →</button></section></aside></div>';
 }
 function movements(){
-  const total=state.expenses.reduce((n,x)=>n+x.amount,0);
-  return '<h1 class="page-heading">Movimientos</h1><p class="page-intro">Gastos registrados en este dispositivo.</p><section class="page-panel glass"><div class="section-head"><h2 class="section-title">Total de gastos</h2><strong>'+formatCOP(total)+'</strong></div><div class="list page-list">'+(state.expenses.length?state.expenses.map(row).join(""):'<p class="empty-state">Aún no registras movimientos.</p>')+'</div><button class="button primary full" data-open="expense-dialog" style="margin-top:16px">+ Registrar gasto</button></section><p class="muted" style="margin:12px 3px">Estos datos no están conectados a tu banco.</p>';
+  const period=currentBudgetPeriod(),total=state.expenses.filter(x=>!x.period||x.period===period).reduce((sum,x)=>sum+x.amount,0);
+  return '<h1 class="page-heading">Movimientos</h1><p class="page-intro">Historial de gastos de este perfil.</p><section class="page-panel glass"><div class="section-head"><h2 class="section-title">Gastos del mes actual</h2><strong>'+formatCOP(total)+'</strong></div><p class="muted">El saldo de Inicio solo descuenta movimientos del mes actual; aquí conservamos el historial completo.</p><div class="list page-list" style="margin-top:12px">'+(state.expenses.length?state.expenses.map(row).join(""):'<p class="empty-state">Aún no registras movimientos.</p>')+'</div><button class="button primary full" data-open="expense-dialog" style="margin-top:16px">+ Registrar gasto</button></section><p class="muted" style="margin:12px 3px">Estos datos no están conectados a tu banco.</p>';
 }
 function goals(){
   const s=summarize(state);
@@ -111,7 +113,7 @@ function goals(){
   return '<h1 class="page-heading">Metas</h1><p class="page-intro">Avanza a tu ritmo, sin comprometer gastos esenciales.</p><section class="page-panel glass"><span class="eyebrow">FONDO PARA IMPREVISTOS</span><h2 class="section-title" style="margin:8px 0">Tu tranquilidad toma tiempo</h2><p class="muted">Como referencia, puedes planear una reserva para varios meses de gastos esenciales. Ajusta la meta a tu realidad.</p><div class="meter" role="progressbar" aria-label="Avance del fondo" aria-valuenow="'+s.emergencyProgress+'" aria-valuemin="0" aria-valuemax="100" style="margin-top:16px"><span style="width:'+s.emergencyProgress+'%"></span></div><div class="goal-line"><span>'+formatCOP(state.emergencyFund)+' ahorrados</span><span>'+targetLabel+'</span></div><p class="safe-note">Ahorro mensual planeado: '+formatCOP(state.savingsTarget)+'. La app no mueve dinero.</p></section><section class="page-panel glass"><span class="eyebrow">SI TE QUEDA DINERO LIBRE</span><h2 class="section-title" style="margin:8px 0">Primero, tus prioridades</h2><p class="muted">Confirma que no necesitas ese dinero para cuentas o gastos próximos. Luego compara alternativas según plazo, liquidez, costos y riesgo.</p><button class="inline-action" data-open="plan-dialog">Ver criterios para comparar opciones →</button></section>';
 }
 function settings(){
-  return '<h1 class="page-heading">Ajustes</h1><p class="page-intro">Adapta el plan a tu situación.</p><section class="page-panel glass"><h2 class="section-title">Presupuesto mensual</h2><form id="settings-form"><label class="settings-row"><span>Ingreso mensual estimado</span><input name="income" type="number" min="0" max="'+MAX_MONEY+'" step="1" inputmode="numeric" value="'+(state.income||'')+'" placeholder="Escribe tu ingreso" aria-label="Ingreso mensual estimado"></label><label class="settings-row"><span>Gastos esenciales planeados</span><input name="essential" type="number" min="0" max="'+MAX_MONEY+'" step="1" inputmode="numeric" value="'+(state.essentialsBudget||'')+'" placeholder="Escribe tus gastos esenciales" aria-label="Gastos esenciales planeados"></label><label class="settings-row"><span>Ahorro mensual planeado</span><input name="savings" type="number" min="0" max="'+MAX_MONEY+'" step="1" inputmode="numeric" value="'+(state.savingsTarget||'')+'" placeholder="Escribe tu ahorro planeado" aria-label="Ahorro mensual planeado"></label><button class="button primary full" type="submit">Guardar presupuesto</button><div id="settings-feedback" class="feedback" aria-live="polite"></div></form></section><section class="page-panel glass"><h2 class="section-title">Datos y conexiones</h2><p class="muted" style="margin-top:8px;line-height:1.5">La información se guarda localmente en este navegador. No pide claves ni se conecta a cuentas financieras.</p><button class="button secondary full" id="reset-demo" style="margin-top:13px">Borrar mis datos de este perfil</button></section>';
+  return '<h1 class="page-heading">Ajustes</h1><p class="page-intro">Adapta el plan a tu situación.</p><section class="page-panel glass"><h2 class="section-title">Presupuesto mensual</h2><form id="settings-form"><label class="settings-row"><span>Ingreso mensual estimado</span><input name="income" type="number" min="0" max="'+MAX_MONEY+'" step="1" inputmode="numeric" value="'+(state.income||'')+'" placeholder="Escribe tu ingreso" aria-label="Ingreso mensual estimado"></label><label class="settings-row"><span>Gastos esenciales planeados</span><input name="essential" type="number" min="0" max="'+MAX_MONEY+'" step="1" inputmode="numeric" value="'+(state.essentialsBudget||'')+'" placeholder="Escribe tus gastos esenciales" aria-label="Gastos esenciales planeados"></label><label class="settings-row"><span>Ahorro mensual planeado</span><input name="savings" type="number" min="0" max="'+MAX_MONEY+'" step="1" inputmode="numeric" value="'+(state.savingsTarget||'')+'" placeholder="Escribe tu ahorro planeado" aria-label="Ahorro mensual planeado"></label><label class="settings-row"><span>Fondo de emergencia actual</span><input name="emergencyFund" type="number" min="0" max="'+MAX_MONEY+'" step="1" inputmode="numeric" value="'+(state.emergencyFund||'')+'" placeholder="Escribe lo que ya ahorraste" aria-label="Fondo de emergencia actual"></label><button class="button primary full" type="submit">Guardar presupuesto</button><div id="settings-feedback" class="feedback" aria-live="polite"></div></form></section><section class="page-panel glass"><h2 class="section-title">Datos y conexiones</h2><p class="muted" style="margin-top:8px;line-height:1.5">La información se guarda localmente en este navegador. No pide claves ni se conecta a cuentas financieras.</p><button class="button secondary full" id="reset-demo" style="margin-top:13px">Borrar mis datos de este perfil</button></section>';
 }
 function open(id){const d=$(id);if(!d.open)d.showModal();}
 async function navigate(nextView){
@@ -152,21 +154,21 @@ function render(){
   document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));
   const purchase=$("open-purchase");if(purchase)purchase.addEventListener("click",showPurchase);
   const form=$("settings-form");
-  if(form)form.addEventListener("submit",e=>{e.preventDefault();const d=new FormData(form);state=sanitizeState({...state,income:Number(d.get("income")),essentialsBudget:Number(d.get("essential")),savingsTarget:Number(d.get("savings"))});save();render();$("settings-feedback").textContent="Presupuesto actualizado.";});
+  if(form)form.addEventListener("submit",e=>{e.preventDefault();if(!form.reportValidity())return;const d=new FormData(form);state=sanitizeState({...state,income:Number(d.get("income")),essentialsBudget:Number(d.get("essential")),savingsTarget:Number(d.get("savings")),emergencyFund:Number(d.get("emergencyFund"))});save();render();$("settings-feedback").textContent="Presupuesto actualizado.";});
   const reset=$("reset-demo");if(reset)reset.addEventListener("click",()=>{if(!confirm("Se borrarán el presupuesto y los movimientos guardados solo en este perfil. ¿Quieres continuar?"))return;state=emptyProfile();save();render();});
 }
 function updatePurchasePreview(alreadyRecorded=false){
-  const amount=Number($("purchase-amount").value),category=$("purchase-category").value,valid=Number.isFinite(amount)&&amount>0;
-  $("choose-alternative").disabled=!valid;$("confirm-purchase").disabled=!valid;$("ask-chatgpt").disabled=!(valid&&category);
-  aiContext={category:category||"Gustos",amount:valid?Math.round(amount):0,alreadyRecorded};
-  if(!valid){$("purchase-context").textContent="Escribe el valor de la compra para calcular su impacto.";$("purchase-alternative").textContent="Después podrás comparar una alternativa que se ajuste mejor a tus prioridades.";return;}
+  const raw=$("purchase-amount").value,amount=Number(raw),category=$("purchase-category").value,valid=Number.isSafeInteger(amount)&&amount>0&&amount<=MAX_MONEY;
+  $("confirm-purchase").disabled=!valid;$("ask-chatgpt").disabled=!(valid&&category);
+  aiContext={category:category||"Gustos",amount:valid?amount:0,alreadyRecorded};
+  if(!valid){$("purchase-context").textContent=raw?"Escribe un monto entero entre $1 y $10.000.000.000.000.":"Escribe el valor de la compra para calcular su impacto.";$("purchase-alternative").textContent="Después podrás comparar una alternativa que se ajuste mejor a tus prioridades.";return;}
   const impact=evaluatePurchase(state,amount,0);
   $("purchase-context").textContent=impact.canAfford?"Si haces esta compra por "+formatCOP(amount)+", tu saldo libre pasaría a "+formatCOP(impact.remaining)+". Los gastos esenciales siguen reservados.":"Esta compra supera tu saldo libre por "+formatCOP(impact.exceedsBy)+". Revisa tus próximos pagos antes de decidir.";
   $("purchase-alternative").textContent="Compara con una opción que cubra la misma necesidad por menos. El ahorro dependerá del precio que encuentres.";
 }
 function showPurchase(){
   $("purchase-amount").value="";$("purchase-category").value="";$("purchase-amount").disabled=false;$("purchase-category").disabled=false;
-  $("purchase-feedback").textContent="";$("ai-answer").hidden=true;$("ai-suggestion-text").textContent="";
+  $("ai-answer").hidden=true;$("ai-suggestion-text").textContent="";
   $("confirm-purchase").dataset.recorded="false";$("confirm-purchase").textContent="Registrar compra";updatePurchasePreview();open("purchase-dialog");
 }
 $("purchase-amount").addEventListener("input",()=>updatePurchasePreview());
@@ -184,15 +186,14 @@ $("expense-form").addEventListener("submit",e=>{
     if(x.health==="fast-food"&&x.priority==="flexible"){
       aiContext={category:"Comida rápida",amount:x.amount,alreadyRecorded:true};
       $("purchase-category").value="Comida rápida";$("purchase-amount").value=String(x.amount);$("purchase-category").disabled=true;$("purchase-amount").disabled=true;
-      $("choose-alternative").disabled=false;$("confirm-purchase").disabled=false;$("ask-chatgpt").disabled=false;
+      $("confirm-purchase").disabled=false;$("ask-chatgpt").disabled=false;
       $("purchase-context").textContent="Registraste "+formatCOP(x.amount)+" en "+esc(x.name)+". Tu saldo libre estimado queda en "+formatCOP(summarize(state).available)+".";
       $("purchase-alternative").textContent="Para otra ocasión, podrías comparar con una opción más económica que cubra la misma necesidad.";
-      $("purchase-feedback").textContent="";$("ai-answer").hidden=true;$("ai-suggestion-text").textContent="";
+      $("ai-answer").hidden=true;$("ai-suggestion-text").textContent="";
       $("confirm-purchase").dataset.recorded="true";$("confirm-purchase").textContent="Entendido";open("purchase-dialog");
     }
   }catch(err){$("expense-error").textContent=err.message;}
 });
-$("choose-alternative").addEventListener("click",()=>{$("purchase-feedback").textContent="Idea anotada. No se registra ni se mueve dinero.";});
 $("ask-chatgpt").addEventListener("click",()=>{
   if(!aiContext.amount||!aiContext.category)return;
   $("purchase-dialog").close();$("ai-error").textContent="";open("ai-consent-dialog");
@@ -230,6 +231,8 @@ $("confirm-purchase").addEventListener("click",()=>{
 $("expense-dialog").querySelector("[data-close]").addEventListener("click",()=>$("expense-dialog").close());
 let savedTheme="";try{savedTheme=localStorage.getItem(THEME)||"";}catch{}
 theme(savedTheme==="dark"||savedTheme==="light"?savedTheme:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+const currentMonth=new Intl.DateTimeFormat("es-CO",{month:"long",timeZone:"America/Bogota"}).format(new Date());
+$(".month-label").textContent=currentMonth.charAt(0).toLocaleUpperCase("es-CO")+currentMonth.slice(1)+" · Colombia";
 render();
 $("auth-form").addEventListener("submit",event=>{
   event.preventDefault();
@@ -242,6 +245,6 @@ if(savedUser){$("auth-screen").hidden=true;setTimeout(()=>enterApp(savedUser),ma
 else{$("auth-screen").hidden=false;$("app-shell").hidden=true;}
 $("account-switch").addEventListener("click",()=>{
   if(!confirm("Tu información financiera seguirá guardada en este navegador. ¿Quieres cambiar de usuario?"))return;
-  localStorage.removeItem(USER_KEY);$("app-shell").hidden=true;$("auth-screen").hidden=false;$("auth-form").reset();$("auth-form").elements.name.focus();
+  try{localStorage.removeItem(USER_KEY);}catch{}$("app-shell").hidden=true;$("auth-screen").hidden=false;$("auth-form").reset();$("auth-form").elements.name.focus();
 });
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("./service-worker.js").catch(()=>{});

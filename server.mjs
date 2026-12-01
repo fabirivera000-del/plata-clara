@@ -2,13 +2,14 @@ import {createServer} from "node:http";
 import {readFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 import {extname,join} from "node:path";
-import {createSuggestionService,SuggestionError} from "./ai.js";
+import {createSuggestionService,SuggestionError,validateSuggestionInput} from "./ai.js";
 
 const root=fileURLToPath(new URL("./",import.meta.url));
 const port=Number(process.env.PORT||4173);
 const host=process.env.HOST||"127.0.0.1";
 const apiKey=process.env.OPENAI_API_KEY||"";
-const maxDaily=Number(process.env.MAX_OPENAI_REQUESTS_PER_DAY||100);
+const configuredMaxDaily=Number(process.env.MAX_OPENAI_REQUESTS_PER_DAY??100);
+const maxDaily=Number.isSafeInteger(configuredMaxDaily)&&configuredMaxDaily>=0?configuredMaxDaily:100;
 const suggest=createSuggestionService({apiKey,model:process.env.OPENAI_MODEL||"gpt-6-luna"});
 const requests=new Map(), daily={date:new Date().toISOString().slice(0,10),count:0};
 const publicFiles=new Map([
@@ -24,8 +25,8 @@ const securityHeaders={
   "Content-Security-Policy":"default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'"
 };
 
-function send(res,status,body,contentType="application/json; charset=utf-8"){
-  res.writeHead(status,{...securityHeaders,"Content-Type":contentType,"Cache-Control":"no-store"});
+function send(res,status,body,contentType="application/json; charset=utf-8",cacheControl="no-store"){
+  res.writeHead(status,{...securityHeaders,"Content-Type":contentType,"Cache-Control":cacheControl});
   res.end(typeof body==="string"||Buffer.isBuffer(body)?body:JSON.stringify(body));
 }
 function clientKey(req){
@@ -46,12 +47,14 @@ createServer(async(req,res)=>{
       const now=Date.now(),ip=clientKey(req),windowStart=now-60000;
       const recent=(requests.get(ip)||[]).filter(time=>time>windowStart);
       if(recent.length>=5){send(res,429,{error:"Has hecho varias consultas seguidas. Espera un minuto."});return;}
-      const utcDay=new Date(now).toISOString().slice(0,10);
-      if(daily.date!==utcDay){daily.date=utcDay;daily.count=0;}
+      const input=validateSuggestionInput(await readBody(req));
+      const localDay=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Bogota",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(now));
+      if(daily.date!==localDay){daily.date=localDay;daily.count=0;}
       if(apiKey&&daily.count>=maxDaily){send(res,429,{error:"La demo llegó a su límite diario de consultas con IA. Vuelve mañana."});return;}
-      const result=await suggest(await readBody(req));
       recent.push(now);requests.set(ip,recent);
+      if(requests.size>1500){for(const [key,times] of requests){const active=times.filter(time=>time>windowStart);if(active.length)requests.set(key,active);else requests.delete(key);}}
       if(apiKey)daily.count++;
+      const result=await suggest(input);
       send(res,200,{suggestion:result,mode:apiKey?"openai":"demo"});return;
     }
     if(req.method!=="GET"){send(res,405,{error:"Método no permitido."});return;}
@@ -61,7 +64,8 @@ createServer(async(req,res)=>{
     if(!name){send(res,404,{error:"No se encontró la página."});return;}
     const data=await readFile(join(root,name));
     const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".webmanifest":"application/manifest+json",".svg":"image/svg+xml"};
-    send(res,200,data,types[extname(name)]||"application/octet-stream");
+    const immutable=url.searchParams.has("v")?"public, max-age=31536000, immutable":"no-cache";
+    send(res,200,data,types[extname(name)]||"application/octet-stream",immutable);
   }catch(error){
     if(error instanceof SuggestionError){send(res,error.status,{error:error.message});return;}
     send(res,500,{error:"Ocurrió un error al procesar la solicitud."});
