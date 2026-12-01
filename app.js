@@ -1,11 +1,17 @@
 import {INITIAL_STATE,MAX_MONEY,addExpense,evaluatePurchase,formatCOP,sanitizeState,summarize} from "./finance.js";
 const KEY="plata-clara-data-v1", PROFILE_KEY="plata-clara-profiles-v1", THEME="plata-clara-theme-v1";
+const USER_KEY="plata-clara-local-user-v1";
 const PROFILE_TYPES=[
   {id:"personal",name:"Personal",initial:"P",description:"Tu día a día"},
   {id:"academic",name:"Académico",initial:"A",description:"Estudio y vida universitaria"},
   {id:"business",name:"Empresarial",initial:"E",description:"Tu actividad de negocio"}
 ];
 function emptyProfile(){return sanitizeState({income:0,essentialsBudget:0,savingsTarget:0,emergencyFund:0,emergencyGoalMonths:3,expenses:[]});}
+function readLocalUser(){
+  try{const user=JSON.parse(localStorage.getItem(USER_KEY));return user&&typeof user.name==="string"&&typeof user.email==="string"?user:null;}catch{return null;}
+}
+function dataKeyForUser(user){return PROFILE_KEY+"::"+encodeURIComponent(String(user.email).trim().toLowerCase());}
+let activeDataKey=readLocalUser()?dataKeyForUser(readLocalUser()):PROFILE_KEY;
 const SEEDED_EXPENSE_IDS=new Set(["rent","utilities","groceries","transport","fast-food","coffee"]);
 function cleanStoredProfile(raw){
   const data=sanitizeState(raw);
@@ -14,7 +20,7 @@ function cleanStoredProfile(raw){
 }
 function loadProfiles(){
   try{
-    const saved=JSON.parse(localStorage.getItem(PROFILE_KEY));
+    const saved=JSON.parse(localStorage.getItem(activeDataKey));
     if(saved&&saved.profiles&&typeof saved.profiles==="object"){
       const profiles=Object.fromEntries(PROFILE_TYPES.map(p=>[p.id,saved.profiles[p.id]?cleanStoredProfile(saved.profiles[p.id]):emptyProfile()]));
       const activeId=PROFILE_TYPES.some(p=>p.id===saved.activeId)?saved.activeId:"personal";
@@ -22,7 +28,7 @@ function loadProfiles(){
     }
   }catch{}
   let personal;
-  try{const legacy=JSON.parse(localStorage.getItem(KEY));personal=legacy?cleanStoredProfile(legacy):structuredClone(INITIAL_STATE);}catch{personal=structuredClone(INITIAL_STATE);}
+  try{const legacy=activeDataKey===PROFILE_KEY?JSON.parse(localStorage.getItem(KEY)):null;personal=legacy?cleanStoredProfile(legacy):structuredClone(INITIAL_STATE);}catch{personal=structuredClone(INITIAL_STATE);}
   return {activeId:"personal",profiles:{personal,academic:emptyProfile(),business:emptyProfile()}};
 }
 let profileStore=loadProfiles(), activeProfileId=profileStore.activeId, profileData=profileStore.profiles;
@@ -33,7 +39,7 @@ const $=id=>document.getElementById(id);
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function save(){
   profileData[activeProfileId]=state;
-  try{localStorage.setItem(PROFILE_KEY,JSON.stringify({activeId:activeProfileId,profiles:profileData}));}
+  try{localStorage.setItem(activeDataKey,JSON.stringify({activeId:activeProfileId,profiles:profileData}));}
   catch{alert("No se pudo guardar. Revisa el espacio disponible en el dispositivo.");}
 }
 function renderProfiles(){
@@ -60,6 +66,25 @@ function theme(t){
   $("theme-toggle").setAttribute("aria-label",value==="dark"?"Activar modo claro":"Activar modo oscuro");
   document.querySelector('meta[name="theme-color"]').content=value==="dark"?"#111719":"#edf1f1";
   try{localStorage.setItem(THEME,value);}catch{}
+}
+function firstName(name){return String(name||"").trim().split(/\s+/)[0]||"";}
+function enterApp(user){
+  const safeName=String(user.name||"").trim().slice(0,60), safeEmail=String(user.email||"").trim().slice(0,120);
+  if(!safeName||!safeEmail)return;
+  const previousUser=readLocalUser(), nextUser={name:safeName,email:safeEmail}, nextDataKey=dataKeyForUser(nextUser);
+  if(!previousUser&&!localStorage.getItem("plata-clara-user-data-migrated")){
+    activeDataKey=nextDataKey;
+    try{localStorage.setItem(activeDataKey,JSON.stringify({activeId:activeProfileId,profiles:profileData}));localStorage.setItem("plata-clara-user-data-migrated","true");}catch{}
+  }else if(activeDataKey!==nextDataKey){
+    activeDataKey=nextDataKey;profileStore=loadProfiles();activeProfileId=profileStore.activeId;profileData=profileStore.profiles;state=profileData[activeProfileId];
+  }
+  try{localStorage.setItem(USER_KEY,JSON.stringify(nextUser));}catch{}
+  $("auth-screen").hidden=true;
+  $("app-shell").hidden=false;
+  $("welcome-name").textContent=firstName(safeName);
+  const welcome=$("welcome-screen");welcome.hidden=false;welcome.classList.remove("welcome-out");
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){setTimeout(()=>welcome.hidden=true,900);return;}
+  setTimeout(()=>{welcome.classList.add("welcome-out");setTimeout(()=>{welcome.hidden=true;welcome.classList.remove("welcome-out");},520);},1850);
 }
 function row(x){
   const essential=x.priority==="essential";
@@ -206,4 +231,17 @@ $("expense-dialog").querySelector("[data-close]").addEventListener("click",()=>$
 let savedTheme="";try{savedTheme=localStorage.getItem(THEME)||"";}catch{}
 theme(savedTheme==="dark"||savedTheme==="light"?savedTheme:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
 render();
+$("auth-form").addEventListener("submit",event=>{
+  event.preventDefault();
+  const form=event.currentTarget,data=new FormData(form),name=String(data.get("name")||"").trim(),email=String(data.get("email")||"").trim();
+  if(!form.reportValidity()||!name||!email)return;
+  enterApp({name,email});
+});
+const savedUser=readLocalUser();
+if(savedUser){$("auth-screen").hidden=true;setTimeout(()=>enterApp(savedUser),matchMedia("(prefers-reduced-motion: reduce)").matches?0:1800);}
+else{$("auth-screen").hidden=false;$("app-shell").hidden=true;}
+$("account-switch").addEventListener("click",()=>{
+  if(!confirm("Tu información financiera seguirá guardada en este navegador. ¿Quieres cambiar de usuario?"))return;
+  localStorage.removeItem(USER_KEY);$("app-shell").hidden=true;$("auth-screen").hidden=false;$("auth-form").reset();$("auth-form").elements.name.focus();
+});
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("./service-worker.js").catch(()=>{});

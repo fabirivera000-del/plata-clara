@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icon.svg">
-  <link rel="stylesheet" href="./styles.css?v=16">
+  <link rel="stylesheet" href="./styles.css?v=18">
   <title>Plata Clara</title>
 </head>
 <body>
@@ -25,10 +25,31 @@
     </div>
     <span class="entry-caption">Tu dinero, más claro.</span>
   </div>
-  <div class="app-shell">
+  <section id="auth-screen" class="auth-screen" aria-labelledby="auth-title" hidden>
+    <div class="auth-glow auth-glow-one"></div><div class="auth-glow auth-glow-two"></div>
+    <div class="auth-card glass">
+      <div class="auth-brand"><span class="auth-mark"><img src="./icon.svg" alt=""></span><span>plata clara<small>FINANZAS CON CALMA</small></span></div>
+      <span class="eyebrow auth-eyebrow">TU ESPACIO FINANCIERO</span>
+      <h1 id="auth-title">Tus finanzas, a tu manera.</h1>
+      <p class="auth-intro">Ingresa tus datos para comenzar y preparar tu espacio personal.</p>
+      <form id="auth-form" class="auth-form">
+        <label class="field-label">¿Cómo te llamas?<input name="name" autocomplete="name" maxlength="60" required placeholder="Tu nombre"></label>
+        <label class="field-label">Correo electrónico<input name="email" type="email" autocomplete="email" maxlength="120" required placeholder="nombre@correo.com"></label>
+        <button class="button primary full auth-submit" type="submit">Continuar <span aria-hidden="true">→</span></button>
+        <p id="auth-error" class="form-error" role="alert"></p>
+      </form>
+      <p class="auth-privacy">Modo de prueba: no necesitas contraseña y el correo no se verifica. Los datos se guardan en este navegador; cualquiera que lo use puede verlos. No es una cuenta segura ni se sincroniza entre dispositivos.</p>
+    </div>
+    <span class="auth-caption">Un paso a la vez, con claridad.</span>
+  </section>
+  <section id="welcome-screen" class="welcome-screen" aria-live="polite" hidden>
+    <span class="welcome-aura"></span>
+    <div class="welcome-card glass"><span class="welcome-mark"><img src="./icon.svg" alt=""></span><span class="eyebrow">PLATA CLARA</span><h1>¡Hola, <span id="welcome-name"></span>!</h1><p>Qué bueno tenerte aquí.<br>Vamos a poner tus finanzas en claro.</p><span class="welcome-progress"><i></i></span></div>
+  </section>
+  <div class="app-shell" id="app-shell" hidden>
     <header class="topbar">
       <a class="brand" href="#inicio" aria-label="Plata Clara, inicio"><span class="brand-mark" aria-hidden="true"><img src="./icon.svg" alt=""></span><span>plata clara<small>FINANZAS CON CALMA</small></span></a>
-      <div class="top-actions"><span class="month-label">Noviembre · Colombia</span><button class="profile-switcher" id="profile-switcher" aria-label="Perfil Personal. Cambiar perfil" aria-haspopup="dialog"><span class="profile-avatar compact" id="profile-initial">P</span><span id="profile-label">Personal</span><span class="profile-chevron" aria-hidden="true">⌄</span></button><button class="icon-button" id="theme-toggle" aria-label="Activar modo oscuro"><span id="theme-icon" aria-hidden="true">☾</span></button></div>
+      <div class="top-actions"><span class="month-label">Noviembre · Colombia</span><button class="account-switch" id="account-switch" type="button" aria-label="Cambiar usuario">Cambiar usuario</button><button class="profile-switcher" id="profile-switcher" aria-label="Perfil Personal. Cambiar perfil" aria-haspopup="dialog"><span class="profile-avatar compact" id="profile-initial">P</span><span id="profile-label">Personal</span><span class="profile-chevron" aria-hidden="true">⌄</span></button><button class="icon-button" id="theme-toggle" aria-label="Activar modo oscuro"><span id="theme-icon" aria-hidden="true">☾</span></button></div>
     </header>
     <main id="main-content" tabindex="-1"></main>
     <nav class="bottom-nav" data-index="0" aria-label="Navegación principal">
@@ -97,6 +118,6 @@
       <button class="button secondary full" value="close">Entendido</button>
     </form>
   </dialog>
-  <script type="module" src="./app.js?v=16"></script>
+  <script type="module" src="./app.js?v=18"></script>
 </body>
 </html>

@@ -15,13 +15,22 @@ test("el servidor local entrega la app y sus archivos principales",async t=>{
   }
   assert.ok(response,"el servidor inició y aceptó una conexión local");
   assert.equal(response.status,200);
-  assert.match(await response.text(),/Plata Clara/);
+  const html=await response.text();
+  assert.match(html,/Plata Clara/);
+  assert.match(html,/id="auth-form"/);
+  assert.match(html,/name="name"/);
+  assert.match(html,/name="email"/);
+  assert.match(html,/id="welcome-name"/);
+  assert.match(html,/no es una cuenta segura/i);
   const css=await fetch("http://127.0.0.1:4174/styles.css");
   assert.equal(css.status,200);
   assert.match(await css.text(),/data-theme="dark"/);
   const js=await fetch("http://127.0.0.1:4174/app.js");
   assert.equal(js.status,200);
-  assert.match(await js.text(),/purchase-dialog/);
+  const script=await js.text();
+  assert.match(script,/purchase-dialog/);
+  assert.match(script,/welcome-name/);
+  assert.match(script,/plata-clara-local-user-v1/);
   const statuses=[];
   const demoInput={category:"Comida rápida",amount:28000,available:684000,essentialsBudget:1720000,savingsTarget:300000,alreadyRecorded:false};
   for(let i=0;i<6;i++){
